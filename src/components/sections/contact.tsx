@@ -13,7 +13,7 @@ const waMessage = encodeURIComponent(
 const waUrl = `https://wa.me/${waNumber}?text=${waMessage}`
 export function ContactSection() {
   return (
-    <SectionShell id="contact" className="relative">
+    <SectionShell id="contact" className="relative py-6 md:py-10">
       <SectionWatermark>CONTACT</SectionWatermark>
       <div className="mx-auto max-w-xl text-center">
         <motion.div
@@ -28,7 +28,7 @@ export function ContactSection() {
             className="mb-6 text-center [&>h2]:text-center"
           />
 
-          <p className="mx-auto max-w-md leading-relaxed text-zinc-400">
+          <p className="mx-auto max-w-md leading-relaxed text-zinc-700">
             Have a project in mind? Send me a short brief and I&apos;ll reply with the next
             step.
           </p>
@@ -39,7 +39,7 @@ export function ContactSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.4, delay: 0.1, ease: [0.25, 0.1, 0, 1] }}
-          className="mt-10 border border-zinc-800 bg-zinc-900/20 p-8 md:p-10"
+          className="mt-8 rounded-3xl border border-zinc-900/12 bg-white/35 p-6 backdrop-blur-sm md:p-10"
         >
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
             {waUrl && (
@@ -51,11 +51,11 @@ export function ContactSection() {
             )}
           </div>
 
-          <div className="mt-6 flex items-center justify-center gap-4 text-[10px] uppercase tracking-wider text-zinc-600">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] uppercase tracking-wider text-zinc-600">
             <span>Available for freelance projects</span>
-            <span className="text-zinc-800">/</span>
+            <span className="text-zinc-400">/</span>
             <span>{profile.location} &middot; Remote</span>
-            <span className="text-zinc-800">/</span>
+            <span className="text-zinc-400">/</span>
             <span>Reply 24&ndash;48h</span>
           </div>
         </motion.div>

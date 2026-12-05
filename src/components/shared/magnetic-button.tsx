@@ -4,6 +4,8 @@ import { useRef, type ReactNode } from "react"
 import { motion } from "framer-motion"
 import { useReducedMotion } from "@/components/providers/reduced-motion-provider"
 import { cn } from "@/lib/utils"
+import { usePageTransition } from "@/components/providers/page-transition-provider"
+import { isInternalPage } from "@/components/shared/transition-link"
 
 interface MagneticButtonProps {
   children: ReactNode
@@ -24,6 +26,8 @@ export function MagneticButton({
 }: MagneticButtonProps) {
   const ref = useRef<HTMLDivElement>(null)
   const { prefersReducedMotion } = useReducedMotion()
+  const { navigate, prefetch } = usePageTransition()
+  const internal = isInternalPage(href)
 
   const sizeClasses = {
     sm: "px-4 py-2 text-sm",
@@ -32,9 +36,9 @@ export function MagneticButton({
   }
 
   const variantClasses = {
-    primary: "bg-white text-black hover:bg-zinc-200 shadow-lg shadow-blue-500/20 hover:shadow-blue-500/40",
-    outline: "border border-zinc-700 text-white hover:bg-zinc-800",
-    ghost: "text-zinc-400 hover:text-white",
+    primary: "bg-zinc-900 text-white hover:bg-zinc-700 shadow-lg shadow-zinc-900/15",
+    outline: "border border-zinc-900/40 text-zinc-900 hover:bg-zinc-900/5",
+    ghost: "text-zinc-600 hover:text-zinc-950",
   }
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -57,16 +61,22 @@ export function MagneticButton({
       ref={ref}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={cn("pointer-events-auto inline-block", className)}
+      className={cn("pointer-events-auto inline-block rounded-full", className)}
       whileHover={prefersReducedMotion ? {} : { scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       transition={{ type: "spring", stiffness: 300, damping: 15 }}
     >
       <Tag
         href={href}
-        onClick={onClick}
+        onClick={(e: React.MouseEvent) => {
+          onClick?.()
+          if (!internal || !href || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          e.preventDefault()
+          navigate(href)
+        }}
+        onMouseEnter={internal && href ? () => prefetch(href) : undefined}
         className={cn(
-          "inline-flex items-center gap-2 rounded-none font-medium transition-colors",
+          "inline-flex items-center gap-2 rounded-full font-medium transition-colors",
           sizeClasses[size],
           variantClasses[variant],
           className,
