@@ -60,14 +60,8 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
   }, [scrollTo])
 
   useLayoutEffect(() => {
-    const wrapper = document.getElementById("smooth-wrapper")
-    const content = document.getElementById("portfolio-content")
-    let smoother: ScrollSmoother | undefined
-    if (pathname === "/" && wrapper && content && !prefersReducedMotion) {
-      smoother = ScrollSmoother.create({ wrapper, content, smooth: 0.8, smoothTouch: 0.1, effects: false })
-      smootherRef.current = smoother
-      if (locks.current.size || document.documentElement.dataset.introActive === "true") smoother.paused(true)
-    }
+    // The page scrolls inside #page-scroller (see page-transition-provider), not the
+    // window, so GSAP ScrollSmoother is no longer created here.
     const frame = requestAnimationFrame(() => setReadyPath(pathname))
     const handleHash = () => {
       if (!locks.current.size && window.location.hash) scrollTo(window.location.hash, false)
@@ -90,8 +84,6 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("click", handleAnchor)
       window.removeEventListener("hashchange", handleHash)
       window.removeEventListener("popstate", handleHash)
-      smoother?.kill()
-      if (smootherRef.current === smoother) smootherRef.current = null
     }
   }, [pathname, prefersReducedMotion, scrollTo])
 

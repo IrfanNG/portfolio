@@ -1,328 +1,149 @@
 "use client"
 
-import { useEffect, useState, useCallback, useRef } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
 import { usePathname } from "next/navigation"
-import { ArrowRight, Menu, X } from "lucide-react"
-import { motion, AnimatePresence } from "framer-motion"
+import gsap from "gsap"
 import { cn } from "@/lib/utils"
-import { MagneticButton } from "@/components/shared/magnetic-button"
 import { useReducedMotion } from "@/components/providers/reduced-motion-provider"
-import { useSmoothScroll } from "@/components/providers/smooth-scroll-provider"
+import { usePageTransition } from "@/components/providers/page-transition-provider"
+import { TransitionLink } from "@/components/shared/transition-link"
 
-const waNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "60183823063"
-const waMessage = encodeURIComponent(
-  "Hi Irfan, I have a project in mind and would like to discuss it.",
-)
-const waUrl = `https://wa.me/${waNumber}?text=${waMessage}`
-
-const sections = [
-  { id: "work", label: "Work" },
-
-
-  { id: "about", label: "About" },
-  { id: "contact", label: "Contact" },
+const items = [
+  { href: "/", label: "IA", name: "Home" },
+  { href: "/work", label: "Work", name: "Work" },
+  { href: "/about", label: "About", name: "About" },
+  { href: "/contact", label: "Contact", name: "Contact" },
 ] as const
 
-function useActiveSection() {
-  const [active, setActive] = useState("")
-  const rafRef = useRef<number | null>(null)
+function indexFor(path: string | null) {
+  if (!path) return -1
+  if (path === "/") return 0
+  return items.findIndex((item, i) => i > 0 && path.startsWith(item.href))
+}
 
-  useEffect(() => {
-    function update() {
-      const anchor = window.innerHeight * 0.35
-      let closest = ""
-      let closestDist = Infinity
+/**
+ * Mobile pill nav (desktop uses DesktopMenu). A white blob sits behind the current page. When a link
+ * is clicked the blob stretches toward it (front edge leads, back edge
+ * follows) and snaps into place while the page transition runs.
+ * Labels use difference blending so they read on both the pill and the blob.
+ */
+export function Navbar() {
+  const pathname = usePathname()
+  const { pendingPath } = usePageTransition()
+  const { prefersReducedMotion } = useReducedMotion()
+  const trackRef = useRef<HTMLDivElement>(null)
+  const blobRef = useRef<HTMLSpanElement>(null)
+  const itemRefs = useRef<(HTMLAnchorElement | null)[]>([])
+  const edges = useRef({ l: 0, r: 0, ready: false })
 
-      for (const s of sections) {
-        const el = document.getElementById(s.id)
-        if (!el) continue
-        const rect = el.getBoundingClientRect()
-        const dist = Math.abs(rect.top - anchor)
-        if (dist < closestDist) {
-          closestDist = dist
-          closest = s.id
-        }
-      }
+  // The blob moves as soon as a link is clicked, not when the route lands.
+  const active = indexFor(pendingPath ?? pathname)
 
-      setActive(closest)
-      rafRef.current = null
-    }
-
-    function onScroll() {
-      if (rafRef.current === null) {
-        rafRef.current = requestAnimationFrame(update)
-      }
-    }
-
-    window.addEventListener("scroll", onScroll, { passive: true })
-    onScroll()
-    return () => {
-      window.removeEventListener("scroll", onScroll)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
-    }
+  const paint = useCallback(() => {
+    const blob = blobRef.current
+    if (!blob) return
+    const { l, r } = edges.current
+    blob.style.transform = `translateX(${l}px)`
+    blob.style.width = `${Math.max(0, r - l)}px`
   }, [])
 
-  return [active, setActive] as const
-}
+  const target = useCallback((i: number) => {
+    const track = trackRef.current
+    const item = itemRefs.current[i]
+    if (!track || !item) return null
+    const t = track.getBoundingClientRect()
+    const r = item.getBoundingClientRect()
+    return { l: r.left - t.left, r: r.right - t.left }
+  }, [])
 
-export function Navbar() {
-  const { scrollTo, pause, resume } = useSmoothScroll()
-  const pathname = usePathname()
-  const [active, setActive] = useActiveSection()
-  const [mobileOpen, setMobileOpen] = useState(false)
+  useLayoutEffect(() => {
+    const blob = blobRef.current
+    if (!blob) return
+    if (active < 0) {
+      gsap.to(blob, { autoAlpha: 0, duration: 0.25 })
+      return
+    }
+    const to = target(active)
+    if (!to) return
+    const e = edges.current
+    gsap.to(blob, { autoAlpha: 1, duration: 0.2 })
+    if (!e.ready || prefersReducedMotion) {
+      e.l = to.l
+      e.r = to.r
+      e.ready = true
+      paint()
+      return
+    }
+    const right = to.l > e.l
+    gsap.killTweensOf(e)
+    // Leading edge: quick. Trailing edge: late and soft. The gap is the stretch.
+    gsap.to(e, { [right ? "r" : "l"]: right ? to.r : to.l, duration: 0.42, ease: "power3.out", onUpdate: paint })
+    gsap.to(e, { [right ? "l" : "r"]: right ? to.l : to.r, duration: 0.7, delay: 0.06, ease: "elastic.out(1, 0.75)", onUpdate: paint })
+  }, [active, paint, prefersReducedMotion, target])
 
-  const handleNav = useCallback(
-    (id: string) => {
-      setActive(id)
-      scrollTo(id)
-    },
-    [setActive, scrollTo],
-  )
-
-  const closeMobile = useCallback(() => setMobileOpen(false), [])
-  const toggleMobile = useCallback(() => setMobileOpen((v) => !v), [])
-
+  // Keep the blob aligned when fonts load or the window resizes.
   useEffect(() => {
-    if (!mobileOpen) return
-
-    pause("menu")
-    document.body.style.overflow = "hidden"
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeMobile()
-    }
-    window.addEventListener("keydown", handler)
-    return () => {
-      document.body.style.overflow = ""
-      resume("menu")
-      window.removeEventListener("keydown", handler)
-    }
-  }, [mobileOpen, closeMobile, pause, resume])
-
-  if (pathname.startsWith("/work/")) return null
-
-  return (
-    <>
-      <DesktopNav active={active} onNav={handleNav} />
-      <button
-        data-intro-nav
-        onClick={toggleMobile}
-        className="group fixed right-4 top-4 z-50 flex h-11 w-11 items-center justify-center border border-zinc-800 bg-zinc-950 transition-colors hover:border-zinc-600 md:hidden"
-        aria-label={mobileOpen ? "Close menu" : "Open menu"}
-        aria-expanded={mobileOpen}
-      >
-        {mobileOpen
-          ? <X className="h-4 w-4 text-zinc-400 transition-colors group-hover:text-zinc-100" />
-          : <Menu className="h-4 w-4 text-zinc-400 transition-colors group-hover:text-zinc-100" />}
-      </button>
-      <AnimatePresence>
-        {mobileOpen && (
-          <MobileDrawer active={active} onNav={handleNav} onClose={closeMobile} />
-        )}
-      </AnimatePresence>
-    </>
-  )
-}
-
-function DesktopNav({ active, onNav }: { active: string; onNav: (id: string) => void }) {
-  const { scrollTo } = useSmoothScroll()
-  const { prefersReducedMotion } = useReducedMotion()
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const lineRefs = useRef<(HTMLSpanElement | null)[]>([])
-  const labelRefs = useRef<(HTMLSpanElement | null)[]>([])
-  const rafRef = useRef<number | null>(null)
-
-  const resetProximity = useCallback(() => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = null
-    }
-    sections.forEach((s, i) => {
-      const line = lineRefs.current[i]
-      const label = labelRefs.current[i]
-      if (!line || !label) return
-      const isActive = s.id === active
-      line.style.width = isActive ? "24px" : "12px"
-      line.style.background = isActive ? "rgba(59,130,246,0.6)" : "rgba(63,63,70,1)"
-      label.style.color = isActive ? "rgba(148,163,184,1)" : "rgba(113,113,122,1)"
-      label.style.opacity = isActive ? "1" : "0.5"
+    const track = trackRef.current
+    if (!track) return
+    const navResize = new ResizeObserver(() => {
+      const to = target(active)
+      if (!to) return
+      gsap.killTweensOf(edges.current)
+      edges.current.l = to.l
+      edges.current.r = to.r
+      paint()
     })
-  }, [active])
-
-  const updateProximity = useCallback(
-    (pointerY: number) => {
-      const maxDist = 120
-      sections.forEach((s, i) => {
-        const el = itemRefs.current[i]
-        if (!el) return
-        const rect = el.getBoundingClientRect()
-        const centerY = rect.top + rect.height / 2
-        const distance = Math.abs(pointerY - centerY)
-        const raw = Math.max(0, 1 - distance / maxDist)
-        const factor = raw * raw * (3 - 2 * raw)
-
-        const line = lineRefs.current[i]
-        const label = labelRefs.current[i]
-        if (!line || !label) return
-
-        const isActive = s.id === active
-        const restingWidth = isActive ? 24 : 12
-        line.style.width = `${restingWidth + factor * (32 - restingWidth)}px`
-
-        const lr = Math.round(63 + factor * (59 - 63))
-        const lg = Math.round(63 + factor * (130 - 63))
-        const lb = Math.round(70 + factor * (246 - 70))
-        const la = isActive ? 0.6 + factor * 0.4 : 1 - factor * 0.4
-        line.style.background = `rgba(${lr},${lg},${lb},${la})`
-
-        const emphasis = isActive ? 1 : factor
-        const rr = Math.round(113 + emphasis * (148 - 113))
-        const rg = Math.round(113 + emphasis * (163 - 113))
-        const rb = Math.round(122 + emphasis * (184 - 122))
-        label.style.color = `rgba(${rr},${rg},${rb},1)`
-        label.style.opacity = String(0.5 + emphasis * 0.5)
-      })
-    },
-    [active],
-  )
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent) => {
-      if (prefersReducedMotion) return
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-      rafRef.current = requestAnimationFrame(() => updateProximity(e.clientY))
-    },
-    [prefersReducedMotion, updateProximity],
-  )
-
-  const handlePointerLeave = useCallback(() => {
-    resetProximity()
-  }, [resetProximity])
-
-  useEffect(() => {
-    resetProximity()
-  }, [active, resetProximity])
+    navResize.observe(track)
+    return () => navResize.disconnect()
+  }, [active, paint, target])
 
   return (
-    <nav
+    <header
       data-intro-nav
-      className="fixed left-6 top-1/2 z-50 hidden -translate-y-1/2 md:block"
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-4 pb-2 md:hidden"
     >
-      <div className="flex flex-col items-center gap-5">
-        <button
-          onClick={() => scrollTo("hero-section")}
-          className="mb-2 text-[10px] font-bold tracking-tight text-zinc-600 transition-colors hover:text-zinc-300"
-        >
-          IA
-        </button>
-        <div className="h-12 w-px bg-zinc-800" />
-        {sections.map((s, i) => (
-          <button
-            key={s.id}
-            ref={(el) => {
-              itemRefs.current[i] = el
-            }}
-            onClick={() => onNav(s.id)}
-            className="flex cursor-pointer items-center gap-3 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-            aria-label={`Navigate to ${s.label}`}
-          >
-            <span
-              ref={(el) => {
-                lineRefs.current[i] = el
-              }}
-              className="h-px"
-              style={{
-                background: active === s.id ? "rgba(59,130,246,0.6)" : "rgba(63,63,70,1)",
-                width: active === s.id ? "24px" : "12px",
-              }}
-            />
-            <span
-              ref={(el) => {
-                labelRefs.current[i] = el
-              }}
-              className="text-[10px] uppercase tracking-[0.15em]"
-              style={{
-                color: active === s.id ? "rgba(148,163,184,1)" : "rgba(113,113,122,1)",
-                opacity: active === s.id ? 1 : 0.5,
-              }}
-            >
-              {s.label}
-            </span>
-          </button>
-        ))}
-      </div>
-    </nav>
-  )
-}
-
-// Panel slides in from the right while the inner layer counter-translates, so
-// the content stays put and is revealed edge-first (compositor-only, no clip paint).
-const revealTransition = {
-  duration: 0.5,
-  ease: [0.25, 0.1, 0, 1] as [number, number, number, number],
-}
-
-function MobileDrawer({
-  active,
-  onNav,
-  onClose,
-}: {
-  active: string
-  onNav: (id: string) => void
-  onClose: () => void
-}) {
-  return (
-    <motion.div
-      key="drawer"
-      initial={{ x: "100%" }}
-      animate={{ x: "0%" }}
-      exit={{ opacity: 0, transition: { duration: 0.35 } }}
-      transition={revealTransition}
-      className="fixed inset-0 z-40 overflow-hidden bg-zinc-950/95 md:hidden"
-    >
-      <motion.div
-        initial={{ x: "-100%" }}
-        animate={{ x: "0%" }}
-        transition={revealTransition}
-        className="flex h-full flex-col"
+      <nav
+        aria-label="Main"
+        className="pointer-events-auto rounded-full border border-white/10 bg-zinc-950/55 p-1.5 shadow-[0_10px_40px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md"
       >
-        <div className="flex flex-1 flex-col justify-center px-8">
-          {sections.map((s, i) => {
-            const isActive = active === s.id
+        <div ref={trackRef} className="relative isolate flex items-center">
+          <span
+            ref={blobRef}
+            aria-hidden
+            className="absolute inset-y-0 left-0 rounded-full bg-white opacity-0"
+          />
+          {items.map((item, i) => {
+            const isActive = i === active
             return (
-              <motion.button
-                key={s.id}
-                initial={{ opacity: 0, x: 32 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.12 + i * 0.07, duration: 0.45, ease: [0.25, 0.1, 0, 1] }}
-                onClick={() => {
-                  onNav(s.id)
-                  onClose()
+              <TransitionLink
+                key={item.href}
+                href={item.href}
+                ref={(el: HTMLAnchorElement | null) => {
+                  itemRefs.current[i] = el
                 }}
+                aria-current={isActive ? "page" : undefined}
+                aria-label={item.label === item.name ? undefined : item.name}
                 className={cn(
-                  "group flex items-center justify-between border-b border-zinc-800/70 py-5 text-left text-4xl font-medium tracking-tight transition-colors duration-300",
-                  isActive ? "text-zinc-100" : "text-zinc-500 hover:text-zinc-100 active:text-zinc-100",
+                  "group relative rounded-full px-4 py-2.5 text-sm text-white mix-blend-difference outline-none focus-visible:ring-2 focus-visible:ring-white/70 md:px-5",
+                  item.label === "IA" ? "font-bold tracking-tight" : "font-medium",
                 )}
               >
-                {s.label}
-                <ArrowRight
-                  className={cn(
-                    "h-7 w-7 transition-colors duration-300",
-                    isActive ? "text-zinc-100" : "text-zinc-600 group-hover:text-zinc-100 group-active:text-zinc-100",
-                  )}
-                />
-              </motion.button>
+                <span className="relative block h-[1.25em] overflow-hidden leading-[1.25em]">
+                  <span className="block transition-transform duration-300 ease-[cubic-bezier(.2,.7,.2,1)] group-hover:-translate-y-full motion-reduce:transition-none">
+                    {item.label}
+                  </span>
+                  <span
+                    aria-hidden
+                    className="absolute inset-x-0 top-full block transition-transform duration-300 ease-[cubic-bezier(.2,.7,.2,1)] group-hover:-translate-y-full motion-reduce:transition-none"
+                  >
+                    {item.label}
+                  </span>
+                </span>
+              </TransitionLink>
             )
           })}
         </div>
-
-        <div className="border-t border-zinc-800 px-8 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-          <MagneticButton href={waUrl} size="md">
-            Start a Project
-          </MagneticButton>
-        </div>
-      </motion.div>
-    </motion.div>
+      </nav>
+    </header>
   )
 }

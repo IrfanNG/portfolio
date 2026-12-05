@@ -7,7 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { useReducedMotion } from "@/components/providers/reduced-motion-provider"
 import { useSmoothScroll } from "@/components/providers/smooth-scroll-provider"
 import { profile } from "@/data/profile"
-import { projects } from "@/data/projects"
+import { archive } from "@/data/archive"
 import {
   getProjectArrivalState,
   getProjectDepthState,
@@ -17,7 +17,15 @@ import {
 
 gsap.registerPlugin(ScrollTrigger)
 
-const visuals = toIntroVisuals(projects)
+// First five archive builds that have a still frame.
+const visuals = toIntroVisuals(
+  archive
+    .filter((b) => b.still)
+    .slice(0, 5)
+    .map((b) => ({ slug: `site${b.n}`, title: b.name, image: b.still! })),
+)
+
+const SEEN_KEY = "ia-intro-seen"
 
 function waitForImage(image: HTMLImageElement) {
   const decode = () => image.decode().catch(() => undefined)
@@ -44,6 +52,17 @@ function IntroLoader({ onComplete }: { onComplete: () => void }) {
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
+
+    // Play once per browser session, and only on the home page.
+    let seen = false
+    try {
+      seen = sessionStorage.getItem(SEEN_KEY) === "1"
+      sessionStorage.setItem(SEEN_KEY, "1")
+    } catch {}
+    if (seen) {
+      onComplete()
+      return
+    }
 
     let cancelled = false
     let completed = false

@@ -3,6 +3,9 @@ import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/components/providers"
 import { Navbar } from "@/components/shared/navbar"
+import { DesktopMenu } from "@/components/shared/desktop-menu"
+import { SilkBackground } from "@/components/webgl/silk-background"
+import { PageTransitionProvider } from "@/components/providers/page-transition-provider"
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,7 +58,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body className="min-h-screen bg-zinc-950 font-sans text-zinc-100 antialiased">
+      <body className="font-sans text-zinc-900 antialiased">
         <noscript>
           <style>{`
             #portfolio-intro { display: none !important; }
@@ -65,8 +68,17 @@ export default function RootLayout({
           `}</style>
         </noscript>
         <Providers>
-          <Navbar />
-          <main>{children}</main>
+          <PageTransitionProvider
+            background={<SilkBackground />}
+            chrome={
+              <>
+                <Navbar />
+                <DesktopMenu />
+              </>
+            }
+          >
+            <main>{children}</main>
+          </PageTransitionProvider>
         </Providers>
       </body>
     </html>

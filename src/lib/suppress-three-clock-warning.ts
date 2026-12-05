@@ -7,7 +7,7 @@
  * lands in R3F v10 (unreleased). This uses three's `setConsoleFunction` hook to
  * drop exactly this message and pass every other log through untouched.
  *
- * REMOVAL: delete this file (and its import in webgl-hero.tsx) once
+ * REMOVAL: delete this file (and its import in silk-background.tsx) once
  * `@react-three/fiber` no longer constructs `THREE.Clock`. Verify with:
  *   grep -n "new THREE.Clock" node_modules/@react-three/fiber/dist/*.js
  *

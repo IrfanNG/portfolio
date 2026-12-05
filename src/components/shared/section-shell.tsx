@@ -61,7 +61,7 @@ export function SectionHeading({
           whileInView={staticHeading ? {} : { opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.4, ease: [0.25, 0.1, 0, 1] }}
-          className="mb-2 inline-block text-xs font-medium uppercase tracking-widest text-zinc-500"
+          className="mb-2 inline-block text-xs font-medium uppercase tracking-widest text-zinc-600"
         >
           {label}
         </motion.span>
@@ -99,7 +99,7 @@ export function SectionWatermark({
       ref={ref}
       style={prefersReducedMotion ? {} : { y }}
       className={cn(
-        "pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none text-[clamp(80px,14vw,200px)] font-black text-white/[0.06]",
+        "pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none text-[clamp(80px,14vw,200px)] font-black text-zinc-900/[0.05]",
         className,
       )}
     >
