@@ -28,14 +28,6 @@ export const metadata: Metadata = {
       "Websites, web apps, dashboards, and full-stack systems for businesses.",
     url: "https://irfanariff.com",
     siteName: "Irfan Ariff",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Irfan Ariff — Software Developer",
-      },
-    ],
     locale: "en_US",
     type: "website",
   },
@@ -44,7 +36,6 @@ export const metadata: Metadata = {
     title: "Irfan Ariff — Software Developer",
     description:
       "I build websites, web apps, dashboards, and full-stack systems for businesses.",
-    images: ["/og-image.png"],
   },
   icons: {
     icon: "/favicon.png?v=2",
